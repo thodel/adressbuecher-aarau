@@ -100,6 +100,7 @@ def prenormalise(text: str) -> str:
     t = re.sub(r"(?<!-\n)^([ \t]*\*?)-(?=[A-ZÄÖÜ])", r"\1— -", t, flags=re.M)
     t = re.sub(r"(?<=[\s—])=(?=\S)", "-", t)
     t = re.sub(r"(?<=[A-Za-zäöüÄÖÜß])=(?=[A-Za-zäöüÄÖÜß])", "-", t)   # Stigeler=Schaub
+    t = re.sub(r"(?<=[a-zäöüß]) = (?=[A-ZÄÖÜ])", "-", t)               # «Haberstich = Scheuermann» (1884)
     t = re.sub(r"^(\s*)\*\s*", r"\1*", t, flags=re.M)
     t = re.sub(r"^\*\t", "*", t, flags=re.M)
     t = re.sub(r"\t+", "  ", t)
@@ -122,10 +123,14 @@ OPEN_END = re.compile(r"(,|-|\b(und|u\.|der|des|dem|zur|zum|am|für)|\b(der|des|
 # Nicht: «Präsident: Rud. Hegnauer, Hammer 194.» (gehört zur Körperschaft darüber).
 STANDALONE_START = re.compile(r"^\*?[A-ZÄÖÜ][^:,]*,")
 LEGEND_RE = re.compile(r"^\*?\s*=\s|^\[tel\]\s*=|\[tel\]\s*=\s*Tele(ph|f)on")
+# Funktion einer Person im Berufsregister, auf eigener Zeile unter Name und Adresse (Agenturen 1884: «Dolder,
+# Johann, Graben 219. | Hauptagentur der „Helvetia“ … | Gallen.»): weder Eintrag noch Rubrik, sondern Notiz zur
+# Person darüber
+FUNCTION_RE = re.compile(r"^(Haupt|General|Bezirks|Lokal|Unter)?[Aa]gent(ur|in)?\b|^(Vertreter|Inspecteur|Inspektor)\b")
 COMPLETE_END = re.compile(r"\d+\s?[a-z]?\s*\.?\s*(\[tel\])?\s*(\([^)]*\)\.?)?\s*$")
 
 
-def page_to_entries(text: str) -> list[tuple[int, int, str, str]]:
+def page_to_entries(text: str, section: str = "einwohner") -> list[tuple[int, int, str, str]]:
     """Zeilen → (line_from, line_to, Text, Art); Art ∈ «entry», «other».
 
     Der Einzug allein ist kein verlässliches Zeichen für eine Fortsetzung: die
@@ -134,7 +139,9 @@ def page_to_entries(text: str) -> list[tuple[int, int, str, str]]:
     (nicht auf eine Nummer endet) oder wenn sie nicht wie ein Eintragsanfang aussieht
     (Stern, Gedankenstrich oder «Name,»). Zeilen, die weder Eintrag noch Fortsetzung
     sind (Titel, Kopfnoten, Rubriken), kommen als «other» zurück; das Berufsregister
-    nimmt sie als Rubrik, das Einwohnerverzeichnis lässt sie weg."""
+    nimmt sie als Rubrik, das Einwohnerverzeichnis lässt sie weg. Im Berufsregister
+    kommen Funktionszeilen unter einem vollständigen Eintrag («Hauptagentur der …»)
+    samt ihren eingerückten Folgezeilen als «note» zurück."""
     entries: list[tuple[int, int, str, str]] = []
     for i, raw in enumerate(text.split("\n"), start=1):
         s = raw.strip()
@@ -146,6 +153,14 @@ def page_to_entries(text: str) -> list[tuple[int, int, str, str]]:
         prev_entry = entries[-1] if entries and entries[-1][3] == "entry" else None
         starts = bool(ENTRY_START.match(s))
         complete = bool(prev_entry and COMPLETE_END.search(prev_entry[2]))
+        if section == "berufe" and entries and entries[-1][3] == "note" and not starts \
+                and (raw[:1] in " \t" or s[:1].islower()):
+            lf, lt, t, k = entries[-1]         # Folgezeile einer Funktion: «  Gesellschaft der „Helvetia“ in St. | Gallen.»
+            entries[-1] = (lf, i, (t[:-1] + s) if (t.endswith("-") and s[:1].islower()) else (t + " " + s), k)
+            continue
+        if section == "berufe" and FUNCTION_RE.match(s) and (complete or (entries and entries[-1][3] == "note")):
+            entries.append((i, i, s, "note"))
+            continue
         first = s.split(",")[0].strip()
         abbrev_start = first in STATUS or first.rstrip(".") + "." in STATUS or (first.endswith(".") and len(first) <= 8) \
             or first in ("Witwe", "Wittwe", "Sohn", "Tochter", "Part", "Wwe")
@@ -551,7 +566,15 @@ def parse_page(text: str, volume: str, page: int, section: str = "einwohner",
     Ziffer (z. B. «Hafnereien.») die Rubrik, die jeder folgende Eintrag in `heading`
     trägt; Querverweise «(Siehe …)» werden als Notiz an die Rubrik gehängt."""
     rows, prev, prev_rec = [], prev_surname, None
-    for lf, lt, t, kind in page_to_entries(prenormalise(text)):
+    for lf, lt, t, kind in page_to_entries(prenormalise(text), section):
+        if kind == "note":
+            # Funktion der Person darüber («Hauptagentur der schweiz. Rentenanstalt in Zürich») → zu ihrem Beruf
+            last = rows[-1]["entry_id"] if rows else ""
+            for row in rows:
+                if row["entry_id"] == last:
+                    row["occupation_raw"] = "; ".join(x for x in (row["occupation_raw"], t.rstrip(".")) if x)
+                    row["line_to"] = lt
+            continue
         if section == "berufe":
             if CROSSREF_RE.match(t):
                 continue

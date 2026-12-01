@@ -51,6 +51,16 @@ Ort oder Kanton in Klammern), die übrigen Teile gehen zum Beruf; Punkte in Anf�
 trennen nicht. 1913: 56 Einwohner-Zeilen und 1 Zeile im Berufsregister korrigiert (54 Heimatorte), Test
 `tests/test_parse_dnb_faelle.py` (`test_geschaeft_hinter_dem_heimatort`).
 
+**Berufsregister, Rubrik «Agenturen»** (Meldung 01.12.2026, 1884 Bild 75f.): Unter Name und Adresse eines Agenten
+stehen seine Funktionen auf eigenen Zeilen («Hauptagentur der „Helvetia“ … in St. | Gallen.»). Der Parser nahm die
+eingerückte Folgezeile «Gallen.» als Rubrik (alle folgenden Agenten standen unter «Gallen») und «Generalagent, der …»
+als Eintrag mit dem Familiennamen «Generalagent». Jetzt gehören Funktionszeilen (Haupt-/General-/Agent, Agentur,
+Vertreter, Inspektor) samt Folgezeilen zum Beruf der Person darüber, nur im Berufsregister. Dazu wird « = » zwischen
+zwei Namen zum Bindestrich: «Haberstich = Scheuermann» fiel vorher ganz weg. Wirkung: 18 Einträge zurück (1884–1892,
+u. a. Haberstich-Scheuermann, Fehlmann-Blattner, Wiederkehr-Oeschger), 1 falscher weg, 16 Rubriken berichtigt,
+Funktionen bei 1884, 1896, 1899 und 1901 am Agenten statt verworfen, Einwohner 1884 S. 23 «Fahrländer = Hunziker»
+samt drei Folgezeilen (vorher «Etter» geerbt). Test `tests/test_parse_agenturen_1884.py`.
+
 **Flags vom 06.11.2026 nachgeprüft** (27.11.2026): Die 48 Flags 1884 («Eintrag falsch getrennt», Kopfzeilen als
 Einträge) sind seit dem Parser-Fix vom 06.11. behoben. Beim Nachprüfen fanden sich verwandte Muster in allen Bänden,
 jetzt in `scripts/04_parse.py` behoben (Tests: `tests/test_parse_flags_1884.py`):
