@@ -72,11 +72,19 @@ MED: dict[tuple[str, int], int | None] = {}  # (Band, Seite) → Median der Haus
 
 
 def load(run: str) -> list[tuple[str, int, list[dict]]]:
-    pages = []
+    """Seiten eines Laufs; jede Zeile trägt in `_title` den zuletzt gelesenen Zwischentitel (Strasse), auch über den
+    Seitenwechsel hinweg. Die Hausnumerierung 1900 liefert die Strassen nur als eigene «heading»-Zeilen."""
+    pages, title, title_vol = [], "", ""
     for f in sorted((ATR / run).glob("*.jsonl")):
         vol, p = f.stem.split("_p")
         rows = [json.loads(ln) for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
         HEADERS[(vol, int(p))] = " / ".join(r.get("text", "") for r in rows if r.get("type") in ("pageheader", "heading"))
+        if vol != title_vol:
+            title, title_vol = "", vol
+        for r in rows:
+            if r.get("type") == "heading":
+                title = (r.get("text") or "").replace("ſ", "s").strip().rstrip(".:").strip()
+            r["_title"] = title
         rows = [{k: (v.replace("ſ", "s").strip() if isinstance(v, str) else v) for k, v in r.items()} for r in rows
                 if r.get("type") in ("entry", "row")]
         pages.append((vol, int(p), [r for r in rows if not fragment(r)]))
@@ -312,7 +320,7 @@ def hausnumerierung(run: str) -> tuple[list[dict], dict]:
                    "forename": (r.get("forename") or "").strip(), "civil_status": (r.get("civil_status") or "").strip(),
                    "occupation_raw": (r.get("occupation") or "").strip(),
                    "building_type": (r.get("building") or "").strip(), "old_no": str(r.get("old_no") or "").strip(),
-                   "heading": (r.get("heading") or "").strip(), "parse_confidence": "medium",
+                   "heading": (r.get("heading") or r.get("_title") or "").strip(), "parse_confidence": "medium",
                    "text": (r.get("text") or "").strip()}
             rows.append(rec)
             prev = rec

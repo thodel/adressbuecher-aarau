@@ -10,6 +10,10 @@ Stichprobe vor dem Lauf (16 Seiten, blind am Seitenbild): Fraktur Gemini 95 %, q
 Einträge; 1900 beide 97 %. `make frueh-read frueh-parse` → `data/csv/05_buildings_frueh.csv`,
 `05_residents_frueh.csv`, `05_register_frueh.csv` (Namensregister), `05_nachtraege_frueh.csv`,
 `05_hausnumerierung_1900.csv`; ohne Nachkorrektur.
+1900: Die Strasse jeder Zeile (`heading`) kommt aus dem Zwischentitel der Lesung und gilt über den Seitenwechsel
+hinweg (vor dem 01.12.2026 leer, weil qwen die Titel als eigene Zeilen liefert; Test
+`tests/test_hausnumerierung_1900.py`). Die Titel sind qwen-Lesung: einzelne Abweichungen vom Druck («Flössestrasse»
+neben «Flösserstrasse», «Laurenzentorgasse» statt «Laurenzenthorgasse»).
 
 Dazu 1901 (Jg. 10) und 1913 aus der Deutschen Nationalbibliothek (TIFF, kein PDF; Seitenbilder nicht im Repo),
 gelesen mit qwen3.8-27b (Lauf `aarau-antiqua-qwen38-1901-1913`, 438 Seiten, keine Ausfälle) →

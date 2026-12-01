@@ -68,6 +68,9 @@ def main() -> None:
                 continue
             street = r.get("street_norm") or r.get("street_raw", "")
             g = geo.get(r.get("street_raw", "").strip(" “„\"")) or geo.get(r.get("street_norm", ""))
+            if key == "hausnummern" and not street:   # 1900: Strasse = Zwischentitel der Lesung
+                street = r.get("heading", "")
+                g = geo.get(street)
             name = r.get("surname", "")
             if not name and r.get("owner_text"):  # Gebäude: Eigentümer als Name
                 name = r["owner_text"]
