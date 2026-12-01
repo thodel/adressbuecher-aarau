@@ -44,6 +44,7 @@ import argparse
 import csv
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 CSV_DIR = Path("data/csv")
@@ -142,7 +143,82 @@ BRACKET_LOC = re.compile(r"\(([^()]{2,40}?)\.?\)\.?\s*$")
 TEXT_NO = re.compile(r"^\s*[*†]?\s*(\d+\s?[a-z]?)\s*[.,]")
 
 
-def resident(r: dict, vol: str, page: int, idx: int, b: dict, section: str, street: str = "") -> dict:
+# Gemini zieht manchmal die eingerückten Bewohnerzeilen in die Zeile des Eigentümers («351 Aargauische Kreditanstalt.
+# Hochstraßer, Arnold, Bankdirektor, von Egg.») und füllt die Felder nur für den ersten. Getrennt wird bei «. » vor
+# «Name, …» (auch «Name geb. Name, …»), wenn das Wort davor mindestens 4 Buchstaben hat («von Suhr. Gysi, …») und
+# weder ein abgekürzter Vorname («Gottl. Friedrich, …») noch eine andere Abkürzung («Großh. Baden, …») ist;
+# «Derselbe. Scheune.» und Gebäudearten bleiben am Eintrag.
+PERSON_SPLIT = re.compile(r"(?:(?<=[A-Za-zäöüßÄÖÜ]{4})|(?<=\)))\.\s+"
+                          r"(?=[A-ZÄÖÜ][\wäöüßÄÖÜ'=-]*(?:\s+geb\.\s+[\wäöüßÄÖÜ'=-]+)?,\s)")
+NOT_PERSON = re.compile(r"^(Derselbe|Dieselbe|Dieselben|Desselben|Derselben|Dasselbe|Gleicher|Holz\w*|Scheune|Wasch\w*"
+                        r"|Remise|Schopf|Wohn\w*|Stall|Werk\w*|Sommer\w*|Garten\w*|Reb\w*|Magazin\w*)\b"
+                        r"|^(Wittwe|Wwe\.?),"                      # «… Wittwe, Tuchhandlung.»
+                        # Gebäude und Betriebe statt Personen: «Gießerei, Scheune, Gartenhaus», «Stallung, Reitbahn»
+                        r"|^[\wäöüßÄÖÜ-]*(gebäude|haus|hütte|stall|stallung|scheune|schopf|werk|werkstätte|fabrik"
+                        r"|gießerei|giesserei|mühle|säge|bureau|büreau|kessel|halle|schmiede|remise|magazin|häuschen"
+                        r"|reibe)[,.\s]",
+                        re.I)
+FORENAMES: set[str] = set()   # aus den Vornamen-Feldern der Lesung, mit Punkt («Gottl.», «Friedr.»)
+FORENAME_WORDS: set[str] = set()   # alle Vornamen-Wörter der Lesung («Arnold», «Gottl.»)
+CIVIL = re.compile(r"Wittwe|Wwe\.?|Ehefrau|ledig|Jgfr\.?|Jungfer", re.I)
+INITIALS = re.compile(r"^(?:[A-ZÄÖÜ]\.\s*)+$")
+# Gebäudeart als zweites Glied: «Färberei, Scheune, …», «Kegelbahn, Brauereigebäude», «Laboratorium, dto., …»
+BUILDING_PART = re.compile(r"^(dto\.?|do\.|[\wäöüßÄÖÜ-]*(gebäude|haus|hütte|stall|stallung|stallungen|scheune|schopf|werk"
+                           r"|werkstätte|fabrik|mühle|remise|magazin|häuschen|keller|walke|bahn))\b", re.I)
+ABBREV = {"Großh.", "Grßh.", "Grh.", "Gr.", "Kant.", "Kt.", "Regt.", "Negt.", "Kaufm.", "Frl.", "Wwe.", "sel.", "geb.",
+          "Med.", "Dr.", "Prof.", "jgr.", "ält.", "St.", "Bez.", "Amtsbez."}
+
+
+def split_persons(text: str) -> list[str]:
+    """Eintragstext → [Text der ersten Person (mit Nummer), weitere Personen …]."""
+    out = []
+    pos = 0
+    for m in PERSON_SPLIT.finditer(text):
+        before = text[pos:m.start()].split()
+        rest = text[m.end():]
+        word = before[-1].strip("(") + "." if before else ""
+        second = rest.split(",")[1].strip() if rest.count(",") >= 1 else ""
+        short_lower = word[:1].islower() and len(word) <= 6   # «chem. Produkte», «kath. Pfarrer»: Abkürzung
+        if word in FORENAMES or word in ABBREV or short_lower or NOT_PERSON.match(rest) or BUILDING_PART.match(second):
+            continue
+        out.append(text[pos:m.start()] + ".")
+        pos = m.end()
+    out.append(text[pos:])
+    return [t.strip() for t in out if t.strip()]
+
+
+def person_fields(seg: str, r: dict) -> dict:
+    """«Hochstraßer, Arnold, Bankdirektor, von Egg.» → Felder wie die der Lesung."""
+    parts = [p.strip() for p in seg.rstrip(". ").split(",") if p.strip()]
+    head = parts.pop(0) if parts else ""
+    maiden = ""
+    m = re.match(r"^(.*?)\s+geb\.\s+(.+)$", head)
+    if m:
+        head, maiden = m.group(1).strip(), m.group(2).strip()
+    sur, _, alliance = re.split(r"[-=]", head, maxsplit=1)[0], None, ""
+    if re.search(r"[-=]", head):
+        alliance = re.split(r"[-=]", head, maxsplit=1)[1].strip()
+    forename = civil = origin = ""
+    occ = []
+    for i, p in enumerate(parts):
+        first = p.split()[0] if p.split() else ""
+        if re.match(r"^(von|v\.)\s*", p) and not origin:
+            origin = re.sub(r"^(von|v\.)\s*", "", p).strip()
+        elif RELATION.fullmatch(p):
+            continue   # «Sohn»: setzt resident() als relation
+        elif CIVIL.search(p) and not civil:
+            civil = p
+        elif i == 0 and (first in FORENAME_WORDS or INITIALS.match(p)):
+            forename = p
+        else:
+            occ.append(p)
+    return {"type": "entry", "text": seg, "house_no": "", "marker": "", "surname": sur.strip(),
+            "alliance_name": alliance, "forename": forename, "title": "",
+            "civil_status": civil,   # «geb. …» liest resident() aus dem Text
+            "occupation": ", ".join(occ), "origin": origin, "heading": r.get("heading", "")}
+
+
+def resident(r: dict, vol: str, page: int, idx: int, b: dict, section: str, street: str = "", sub: str = "") -> dict:
     rec = {k: "" for k in R_FIELDS}
     occ = (r.get("occupation") or "").strip()
     sur = (r.get("surname") or "").strip()
@@ -158,7 +234,7 @@ def resident(r: dict, vol: str, page: int, idx: int, b: dict, section: str, stre
         origin = ""
     rec.update({
         "building_id": b["building_id"], "building_no": b["building_no"],
-        "entry_id": f"{vol}-{section}-{page:03d}-E{idx:03d}", "volume": vol, "page": str(page), "section": section,
+        "entry_id": f"{vol}-{section}-{page:03d}-E{idx:03d}{sub}", "volume": vol, "page": str(page), "section": section,
         "line_from": str(idx), "line_to": str(idx),
         "entry_type": "firma" if FIRM.search(text_of(r)) else "person",
         "surname": (r.get("surname") or "").strip(), "alliance_name": (r.get("alliance_name") or "").strip(),
@@ -173,7 +249,7 @@ def resident(r: dict, vol: str, page: int, idx: int, b: dict, section: str, stre
     if not rec["surname"]:  # Einrichtung als Eigentümer: «Die Stadt Aarau. Pfarrhaus.»
         rec["surname"] = re.split(r"[.,]", body({"text": t}))[0].strip()
         rec["entry_type"] = "firma"
-    m = re.search(r"geb\.\s*([^,]+)", rec["civil_status"] + " " + rec["text"])
+    m = re.search(r"geb\.\s*([^,]+)", rec["civil_status"] + ", " + rec["text"])
     if m:
         rec["maiden_name"] = m.group(1).strip(" .")
     return rec
@@ -224,7 +300,21 @@ def buildings(pages, vol_filter=None):
         if sec != "gebaeude":
             continue
         cur = None
+        # Gemini hat die Personen schon auf eigene Zeilen verteilt, aber jeder den ganzen Text gegeben (1867 Nr. 450):
+        # solche Texte nicht noch einmal teilen
+        repeated = {t for t, n in Counter((e.get("text") or "") for e in entries).items() if n > 1}
         for i, r in enumerate(entries, 1):
+            full_text = r.get("text") or ""
+            segs = split_persons(full_text) if full_text not in repeated else [full_text]
+            extra = []
+            if len(segs) > 1:
+                # Doppellesung: die letzte abgetrennte Person ist die nächste nummerierte Zeile («337 … Weber, Jb.,
+                # Dachdeck, von Menziken.» und «338 Weber, Jb., Dachdeck, von Menziken.», 1877 Bild 28)
+                nxt = body(entries[i]) if i < len(entries) and entries[i].get("house_no") else ""
+                if nxt and segs[-1].rstrip(". ") == nxt.rstrip(". "):
+                    segs = segs[:-1]
+                extra = [person_fields(sg, r) for sg in segs[1:]]
+                r = dict(r, text=segs[0])
             h = str(r.get("house_no") or "").strip()
             mt = TEXT_NO.match(r.get("text") or "")
             if mt and len(numbers(h)) > 1 and numbers(mt.group(1))[0] in numbers(h):
@@ -233,7 +323,7 @@ def buildings(pages, vol_filter=None):
             if head and not CHANGES.search(head):
                 street_of[vol] = head
             street = street_of.get(vol, "")
-            mb = BRACKET_LOC.search(r.get("text") or "")
+            mb = BRACKET_LOC.search(full_text)   # Ortsangabe am Zeilenende gilt für das ganze Haus
             if mb and not re.match(r"^\d", mb.group(1)):  # Ort in Klammern: «(Igelweid)», «(dto.)»
                 loc = mb.group(1).strip()
                 loc = loc_of.get(vol, "") if loc.lower().startswith(("dto", "do.", "detto")) else loc
@@ -264,9 +354,10 @@ def buildings(pages, vol_filter=None):
                     cur["building_type"] = (r.get("occupation") or r.get("forename") or "").strip()
                 bld.append(cur)
                 last[vol] = cur
-            if DITTO.match((r.get("surname") or "").strip()):
-                continue  # «Derselbe. Scheune.»: nur Gebäude (building_type), keine weitere Person
-            res.append(resident(r, vol, page, i, cur, "gebaeude", street))
+            if not DITTO.match((r.get("surname") or "").strip()):  # «Derselbe. Scheune.»: nur Gebäude, keine Person
+                res.append(resident(r, vol, page, i, cur, "gebaeude", street))
+            for k, x in enumerate(extra):
+                res.append(resident(x, vol, page, i, cur, "gebaeude", street, sub="bcdefghijklmnopqrstuvwxyz"[k]))
     return bld, res, reg, sections, nach
 
 
@@ -279,6 +370,7 @@ def merge_brackets(bld: list[dict], res: list[dict]) -> int:
     for b in bld:
         p = keep[-1] if keep else None
         same = (p and p["volume"] == b["volume"] and p["owner_text"] == b["owner_text"]
+                and not DITTO.match(b["owner_text"].strip("*† .").lower())   # «Dieselbe.» allein: kein gleicher Eigentümer
                 and len(by_id.get(b["building_id"], [])) == 1 and len(by_id.get(p["building_id"], [])) == 1)
         if same:
             pn, bn = numbers(p["building_nos"]), numbers(b["building_nos"])
@@ -359,7 +451,11 @@ def main() -> None:
     ap.add_argument("--run", default="gemini-frueh-v1")
     ap.add_argument("--run-1900", default="qwen-1900hn-v1")
     a = ap.parse_args()
-    bld, res, reg, sections, nach = buildings(load(a.run))
+    pages = load(a.run)
+    words = [t for _, _, es in pages for e in es for t in (e.get("forename") or "").replace(",", " ").split()]
+    FORENAME_WORDS.update(t for t in words if t[:1].isupper())
+    FORENAMES.update(t for t in FORENAME_WORDS if t.endswith("."))
+    bld, res, reg, sections, nach = buildings(pages)
     merged = merge_brackets(bld, res)
     print(f"Klammern zusammengeführt: {merged}")
     write(CSV_DIR / "05_buildings_frueh.csv", B_FIELDS, bld)

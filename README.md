@@ -10,6 +10,14 @@ Stichprobe vor dem Lauf (16 Seiten, blind am Seitenbild): Fraktur Gemini 95 %, q
 Einträge; 1900 beide 97 %. `make frueh-read frueh-parse` → `data/csv/05_buildings_frueh.csv`,
 `05_residents_frueh.csv`, `05_register_frueh.csv` (Namensregister), `05_nachtraege_frueh.csv`,
 `05_hausnumerierung_1900.csv`; ohne Nachkorrektur.
+Mehrere Personen in einer Hauszeile (Meldung 01.12.2026, 1877 Bild 28): Gemini zieht die eingerückten
+Bewohnerzeilen manchmal in die Zeile des Eigentümers («351 Aargauische Kreditanstalt. Hochstraßer, Arnold,
+Bankdirektor, von Egg.») und füllt die Felder nur für den ersten. `05d_llm_buildings.py` trennt jetzt bei «. » vor
+«Name, …» (nicht nach abgekürzten Vornamen oder Abkürzungen wie «Großh.», «kath.», nicht vor «Derselbe» und
+Gebäudearten) und zerlegt die weiteren Personen selbst; ihre IDs tragen einen Buchstaben («…-E018b»), die bisherigen
+IDs bleiben. 236 Personen dazu (1859–1881), Doppellesungen der nächsten Zeile entfallen (41), Mädchennamen sind nicht
+mehr mit dem Rest der Zeile verklebt (475 Zeilen). Test `tests/test_frueh_personen_trennen.py`.
+
 1900: Die Strasse jeder Zeile (`heading`) kommt aus dem Zwischentitel der Lesung und gilt über den Seitenwechsel
 hinweg (vor dem 01.12.2026 leer, weil qwen die Titel als eigene Zeilen liefert; Test
 `tests/test_hausnumerierung_1900.py`). Die Titel sind qwen-Lesung: einzelne Abweichungen vom Druck («Flössestrasse»
