@@ -241,6 +241,22 @@ def looks_like_place(pre: str) -> bool:
                 or OCC_SUFFIX.search(pre))
 
 
+def dot_parts(pre: str) -> list[str]:
+    """«Dintikon. Spezereihandlung zum Kaffeebaum. Salzverkaufstelle» → drei Teile. Getrennt wird an «. » ausserhalb
+    von Klammern hinter einem vollen Wort oder einer Klammer; Punkte hinter Kürzeln («St. Gallen», «Hint.») trennen nicht."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(pre):
+        depth += ch in "(„«"                              # auch nicht in Anführungszeichen: «„Bayr. Bierhalle“»
+        depth -= ch in ")“»"
+        if ch == "." and depth == 0 and pre[i + 1:i + 2] == " ":
+            head = pre[start:i].strip()
+            if head.endswith(")") or len(re.split(r"[\s.]+", head)[-1]) > 4:
+                parts.append(head)
+                start = i + 1
+    parts.append(pre[start:].strip())
+    return [p for p in parts if p]
+
+
 def split_origin_dot(seg: str, last: bool = False, strict: bool = False) -> tuple[str, str]:
     """«U.-Entfelden. Hint. Zelgli 1849» → («U.-Entfelden», «Hint. Zelgli 1849»). Getrennt wird am ersten
     Punkt mit Leerzeichen ausserhalb von Klammern, hinter dem eine Adresse mit Nummer steht; sonst ("", seg).
@@ -371,8 +387,20 @@ def parse_entry(text: str, prev_surname: str, prev: dict | None = None,
             pre, addr = split_origin_dot(addr_tail)
             if pre:
                 addr_tail = addr
-                occ, _, place = pre.rpartition(". ") if "(" not in pre else ("", "", pre)
-                if occ and len(re.split(r"[\s.]+", occ)[-1]) > 4:
+                parts = dot_parts(pre)
+                sure = [i for i, x in enumerate(parts) if "(" in x or _is_known_place(x)]
+                multi = len(parts) > 1 and bool(sure) and rec["entry_type"] not in ("firma", "institution")
+                if multi:
+                    # «Dintikon. Spezereihandlung zum Kaffeebaum. Salzverkaufstelle», «Nesso (Italien). Spezereihandlung»:
+                    # der sicher erkannte Ort ist der Heimatort, die übrigen Teile sind Geschäft oder Beruf
+                    k = sure[0]
+                    occ = ", ".join(parts[:k] + parts[k + 1:])
+                    segs.extend(parts[:k] + parts[k + 1:])
+                    pre = parts[k]
+                    notes.append("geschäft neben heimatort")
+                else:
+                    occ, _, place = pre.rpartition(". ") if "(" not in pre else ("", "", pre)
+                if not multi and occ and len(re.split(r"[\s.]+", occ)[-1]) > 4:
                     segs.append(occ)                 # «Ladentochter. Ober-Erlinsbach»
                     pre = place
                 m = re.match(r"^(?P<p>[^()]+?)\s*\((?P<c>[^)]+)\)$", pre)

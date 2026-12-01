@@ -43,7 +43,13 @@ Fehler der Stichproben sind richtig gelesen (Eggiwil, Hägglingen, Ziegelrain, H
 keine kyrillischen Zeichen mehr, Zeilen ohne den Gedankenstrich vor einem Vornamen 19 → 1. Neue Stichprobe 30
 Einträge (Seed 191313, `data/review/stichprobe_dnb_1913_gemini.csv`): **26 von 30** (2 Lesung: «Bureauist» statt
 «Bureaulist», fehlender Gedankenstrich vor «Martha»; 2 Parser: «Schwarz & Cie.» als geerbter Familienname, «Bureau»
-ohne Feld). Offen: «Meyer-Schait, Jakob, Dintikon [tel]. Spezereihandlung …» – Heimatort im Beruf.
+ohne Feld). **Geschäft hinter dem Heimatort** (01.12.2026): «Meyer-Schait, Jakob, Dintikon [tel]. Spezereihandlung
+zum Kaffeebaum. Salzverkaufstelle. Laurenzenvorstadt 1665.» – stehen vor der Adresse mehrere Teile mit Punkt, galt der
+letzte als Heimatort («Salzverkaufstelle») und der Rest als Beruf; mit Kanton in Klammern («Nesso (Italien).
+Spezereihandlung») landete alles im Heimatort. Jetzt ist der Heimatort der Teil, der sicher ein Ort ist (bekannter
+Ort oder Kanton in Klammern), die übrigen Teile gehen zum Beruf; Punkte in Anführungszeichen («„Bayr. Bierhalle“»)
+trennen nicht. 1913: 56 Einwohner-Zeilen und 1 Zeile im Berufsregister korrigiert (54 Heimatorte), Test
+`tests/test_parse_dnb_faelle.py` (`test_geschaeft_hinter_dem_heimatort`).
 
 **Flags vom 06.11.2026 nachgeprüft** (27.11.2026): Die 48 Flags 1884 («Eintrag falsch getrennt», Kopfzeilen als
 Einträge) sind seit dem Parser-Fix vom 06.11. behoben. Beim Nachprüfen fanden sich verwandte Muster in allen Bänden,

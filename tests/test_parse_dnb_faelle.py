@@ -196,6 +196,27 @@ class Institutionen(unittest.TestCase):
         r = self.p.parse_entry("Meier, Hans, Schreiner, Wohnung Zollrain 181; Werkstätte Hammer 12.", "")
         self.assertEqual([a[0] for a in r["_addresses"]], ["wohnung", "werkstätte"])
 
+    def test_geschaeft_hinter_dem_heimatort(self):
+        # 1913: «Heimatort. Geschäft. Adresse» – der Heimatort ist der sicher erkannte Ort, nicht der letzte Teil
+        r = self.p.parse_entry("— -Schait, Jakob, Dintikon [tel]. Spezereihandlung zum Kaffeebaum. Salzverkaufstelle. "
+                               "Laurenzenvorstadt 1665.", "Meyer", origin_dot=True, star_register=True)
+        self.assertEqual((r["origin_raw"], r["forename"]), ("Dintikon", "Jakob"))
+        self.assertEqual(r["occupation_raw"], "Spezereihandlung zum Kaffeebaum, Salzverkaufstelle")
+        self.assertEqual(r["_addresses"], [("", "Laurenzenvorstadt", "1665")])
+        r = self.p.parse_entry("Garganigo-Parolini, Giuseppe, Südfrüchtenhändler, Nesso (Italien). Spezereihandlung. "
+                               "Obertor 242.", "", origin_dot=True, star_register=True)
+        self.assertEqual((r["origin_raw"], r["origin_canton"]), ("Nesso", "Italien"))
+        self.assertEqual(r["occupation_raw"], "Südfrüchtenhändler, Spezereihandlung")
+        r = self.p.parse_entry("*Wernle-Treier, Anna Wwe., Wirtin, Herznach. Restaurant. „Bayr. Bierhalle“ [tel]. "
+                               "Obere Vorstadt 554.", "", origin_dot=True, star_register=True)
+        self.assertEqual(r["origin_raw"], "Herznach")
+        self.assertIn("„Bayr. Bierhalle“", r["occupation_raw"])
+        # wie bisher: Beruf vor dem Ort, und ein einzelner Teil vor dem Punkt
+        r = self.p.parse_entry("— Hedwig, Ladentochter. Ober-Erlinsbach. Pelzgasse 106.", "Meier", origin_dot=True)
+        self.assertEqual((r["origin_raw"], r["occupation_raw"]), ("Ober-Erlinsbach", "Ladentochter"))
+        r = self.p.parse_entry("— Anna, Buchhändlerin, Dintikon. Laurenzenvorstadt 1665.", "Meyer", origin_dot=True)
+        self.assertEqual((r["origin_raw"], r["occupation_raw"]), ("Dintikon", "Buchhändlerin"))
+
 
 if __name__ == "__main__":
     unittest.main()
