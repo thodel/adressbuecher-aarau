@@ -39,6 +39,7 @@ jobs:
         run: |
           python scripts/90_erstblick.py --out _site/korrektur/index.html
           python scripts/92_karte.py --out _site/karte.html
+          python scripts/93_wohnorte_seite.py --out _site/wohnorte.html
           python scripts/89_suche.py --out _site
       - uses: actions/upload-pages-artifact@v3
         with:

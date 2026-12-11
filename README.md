@@ -125,4 +125,6 @@ Visualisierungen:
   die auch ohne Strasse und Nummer «wahrscheinlich» verknüpft sind): 1884 → 1888 64 %, 1888 → 1892 66 %,
   1892 → 1896 69 %, 1896 → 1899 73 %. Gefunden wird im nächsten Band nur gut die Hälfte; «nicht gefunden» ist kein
   Wegzug. Den Bürger-Stern gibt es nur 1884 verlässlich (Bürger 74 %, Nichtbürger 58 %). Ab 1900 neue Hausnummern.
+  Seite `wohnorte.html` (`scripts/93_wohnorte_seite.py`): Übersicht und Liste der 1 258 Umzüge mit Links auf die
+  Kontrollseite. Stichprobe am Seitenbild: vier Umzugspaare auf beiden Seiten richtig, zwei weitere auf der früheren.
 - Spalte «Karte damals»: historische Karte des Jahres bei swisstopo (Zeitreise) an der Strasse (data/geo/streets.geojson).

@@ -499,7 +499,7 @@ def main() -> None:
             data[key] = {"label": label, "cols": cols, "rows": rows, "hide": [c for c in cols if c not in SHOWN[key]]}
             print(f"{label}: {len(rows)} Zeilen")
     reported = load_flags()
-    html = (TEMPLATE.replace("__CITYBAR__", site_nav.city_bar('aarau')).replace("__CITYNAV__", site_nav.city_nav('Aarau 1833–1900', REPO_URL, "entries", map_label='Karte: Einzugsgebiet und Wohnorte'))
+    html = (TEMPLATE.replace("__CITYBAR__", site_nav.city_bar('aarau')).replace("__CITYNAV__", site_nav.city_nav('Aarau 1833–1900', REPO_URL, "entries", map_label='Karte: Einzugsgebiet und Wohnorte', extra=[("wohnorte", "wohnorte.html", "Wohnorte 1884–1899")]))
             .replace("__NAVCSS__", site_nav.CSS).replace("__FSPANEL__", site_nav.search_panel())
             .replace("__FSJS__", site_nav.FIELD_SEARCH_JS).replace("__FSTX__", json.dumps(site_nav.fs_texts(), ensure_ascii=False))
             .replace("__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")))

@@ -27,7 +27,7 @@ CITY = {
     "tagline": "Adressbücher · Einwohner · Häuser · Berufe",
     "repo": K.REPO_URL, "center": [47.3925, 8.0444],
     "korr": "korrektur/?tab={part}&vol={vol}&q={id}",
-    "nav": [["karte.html", "Karte: Einzugsgebiet und Wohnorte"]],
+    "nav": [["karte.html", "Karte: Einzugsgebiet und Wohnorte"], ["wohnorte.html", "Wohnorte 1884–1899"]],
     "note": "Quellen: Adressbücher und Verzeichnisse der Stadt Aarau (Kantonsbibliothek Aargau; 1901 und 1913 Deutsche "
             "Nationalbibliothek). Fraktur gelesen mit gemini-3.5-flash, Antiqua mit qwen3.8 (Universität Bern).",
     "page_note": "Seitenbilder sind nicht veröffentlicht (Nachnutzung ungeklärt); «Seite» ist die Seite im PDF.",
