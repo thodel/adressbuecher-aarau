@@ -2,6 +2,7 @@
 
     uv run -q --with google-genai python scripts/02e_gemini_text.py --images DIR --pages 1913:148,215 --run aarau-dnb-gemini-1913
     uv run -q --with google-genai python scripts/02e_gemini_text.py --images DIR --section 1913:einwohner --run aarau-dnb-gemini-1913
+    uv run -q --with google-genai python scripts/02e_gemini_text.py --images DIR --section 1913:bezirk --prompt bezirk --run aarau-bezirk-gemini-1913
 
 Anlass: Stichprobe 1913 (Einwohner, qwen3.8-27b) 29 von 39 voll korrekt, fast nur Lesefehler in Orts- und Allianznamen
 (#9). Schreibt data/atr/<run>/<model>/<Band>_p<Seite>.json wie die atr-batch-Läufe (Feld `text`), damit 04_parse.py und
@@ -36,6 +37,20 @@ Regeln:
 - Nur den Text ausgeben, kein Markdown, kein Kommentar."""
 
 
+PROMPT_BEZIRK = """Du siehst eine Seite aus dem Adressbuch der Stadt Aarau ({vol}), Antiqua-Satz, Teil «Gemeinden des Bezirks Aarau»: je Gemeinde Einwohnerzahl, Behörden und Beamte, danach Gewerbe nach Rubriken (Bäcker, Wirtschaften …), Vereine.
+Schreib den Text der Seite ab, genau wie gedruckt. Markiere die Gliederung so:
+- Name einer Gemeinde (grosse Schrift, z. B. «Densbüren-Asp.»): Zeile «# Densbüren-Asp.»
+- Rubrik (fette Überschrift, z. B. «Behörden und Beamte.», «Bäcker.», «Wirtschaften.»): Zeile «## Bäcker.»
+- Behörden: eine Zeile je Amt, «Amt: Namen» wie gedruckt («Gemeinderäte: Senn, Daniel, Asp, Nußbaum, Herm.; Frei, G.»).
+- Unter einer Gewerbe-Rubrik ein Eintrag je Zeile, wie gedruckt («Siegrist, Arnold, Gasthof z. Bären.»). Ein Eintrag, der über zwei gedruckte Zeilen läuft, wird zu einer Zeile zusammengefügt (Trennstrich am Zeilenende auflösen, wenn das Wort getrennt ist).
+- Zweispaltiger Satz: erst die ganze linke Spalte, dann die rechte; jede Spalte unter ihrer Rubrik. Läuft eine Rubrik von der linken in die rechte Spalte weiter, die Rubrik nicht wiederholen.
+- Fliesstext (Einwohnerzahl, Post, Vereine, Genossenschaften) als ein Absatz je Rubrik, eine Zeile.
+- Die Kopfzeile (Seitenzahl) als erste Zeile wie gedruckt. Wortreste vom Rand der Nachbarseite weglassen.
+Regeln: Buchstabe für Buchstabe wie gedruckt, nichts modernisieren («ß» bleibt, «Oe» bleibt). Sternchen «*» behalten. Das Telefonzeichen als «[tel]». Unlesbares als [?]. Nur den Text, kein Markdown ausser den Zeichen # und ##, kein Kommentar."""
+
+PROMPTS = {"einwohner": PROMPT, "bezirk": PROMPT_BEZIRK}
+
+
 def api_key() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     env = Path.home() / "Repos" / "adressbuecher-bern-frueh" / ".env"
@@ -49,13 +64,13 @@ def api_key() -> str:
     return key
 
 
-def read_page(path: Path, vol: str, model: str, client) -> dict:
+def read_page(path: Path, vol: str, model: str, client, prompt: str = "einwohner") -> dict:
     from google.genai import types
     cfg = types.GenerateContentConfig(temperature=0, max_output_tokens=16000,
                                       thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW))
     t0 = time.time()
     r = client.models.generate_content(model=model, config=cfg, contents=[
-        types.Part.from_bytes(data=path.read_bytes(), mime_type="image/jpeg"), PROMPT.format(vol=vol)])
+        types.Part.from_bytes(data=path.read_bytes(), mime_type="image/jpeg"), PROMPTS[prompt].format(vol=vol)])
     u = r.usage_metadata
     tin, tout, tthink = (u.prompt_token_count or 0), (u.candidates_token_count or 0), (getattr(u, "thoughts_token_count", 0) or 0)
     fin = str(r.candidates[0].finish_reason) if r.candidates else ""
@@ -64,7 +79,7 @@ def read_page(path: Path, vol: str, model: str, client) -> dict:
             "truncated": "MAX_TOKENS" in fin, "finish": fin, "timing_ms": int((time.time() - t0) * 1000),
             "usage": {"input": tin, "output": tout, "thoughts": tthink},
             "cost_usd": round(tin * PRICE_IN + (tout + tthink) * PRICE_OUT, 5),
-            "settings": "prompt-02e-v1+think-low|max16000", "recognised_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+            "settings": f"prompt-02e-{prompt}-v1+think-low|max16000", "recognised_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
 
 
 def main() -> None:
@@ -74,6 +89,8 @@ def main() -> None:
     ap.add_argument("--model", default="gemini-3.5-flash")
     ap.add_argument("--pages", default="", help="Band:Seite,Seite (z. B. 1913:148,215)")
     ap.add_argument("--section", default="", help="Band:Abschnitt aus 01_pages.csv (z. B. 1913:einwohner)")
+    ap.add_argument("--prompt", choices=sorted(PROMPTS), default="einwohner",
+                    help="einwohner (Verzeichnis) oder bezirk (Gemeinden des Bezirks 1913, Issue #8)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--budget", type=float, default=12.0)
     a = ap.parse_args()
@@ -95,7 +112,7 @@ def main() -> None:
     done, cost = 0, 0.0
 
     def one(k: str) -> str:
-        d = read_page(a.images / f"{k}.jpeg", k.split("_p")[0], a.model, client)
+        d = read_page(a.images / f"{k}.jpeg", k.split("_p")[0], a.model, client, a.prompt)
         (out / f"{k}.json").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
         return f"{k}: {d['timing_ms'] // 1000}s {d['finish']} {d['usage']} {d['cost_usd']:.4f} $ ({d['model_version']})"
 

@@ -34,7 +34,7 @@ REPO_URL = "https://github.com/thodel/adressbuecher-aarau"
 
 TABS = [
     ("einwohner", "Einwohner", ["04_entries_fraktur.csv", "04_entries_antiqua.csv", "04_entries_dnb.csv"], "entry_id",
-     ["entry_id", "volume", "page", "citizen_flag", "surname", "alliance_name", "maiden_name", "forename",
+     ["entry_id", "volume", "page", "citizen_flag", "register_flag", "surname", "alliance_name", "maiden_name", "forename",
       "civil_status", "relation", "occupation_raw", "origin_raw", "origin_canton", "origin_norm", "street_raw", "street_norm",
       "building_no", "origin_place", "street_place", "address_role", "phone_flag", "telefon", "other_volume", "zeitreise", "entry_type", "parse_confidence", "authority", "residual", "text"]),
     ("gebaeude", "Gebäude", ["05_buildings_frueh.csv", "05_buildings_fraktur.csv", "05_buildings_antiqua.csv", "05_buildings_dnb.csv"], "building_id",
@@ -54,6 +54,9 @@ TABS = [
     ("hausnummern", "Hausnummern 1900", ["05_hausnumerierung_1900.csv"], "row_id",
      ["row_id", "volume", "page", "new_no", "surname", "alliance_name", "forename", "civil_status", "occupation_raw",
       "building_type", "old_no", "heading", "text"]),
+    ("bezirk", "Bezirk 1913", ["04_bezirk_1913.csv"], "entry_id",
+     ["entry_id", "volume", "page", "municipality", "population", "rubric", "kind", "role", "register_flag", "surname",
+      "alliance_name", "forename", "title", "civil_status", "rest", "entry_type", "text"]),
     ("telefon", "Telefon", ["09_ptt_entries.csv"], "ptt_id",
      ["ptt_id", "ptt_source", "year", "name_raw", "rest", "street_raw", "no", "phone", "numbering",
       "best_tier", "best_volume", "best_ab_name", "best_ab_address", "best_entry_id", "volumes_matched"]),
@@ -62,7 +65,8 @@ TABS = [
       "evidence", "hls_origins", "hls_head", "wd_description", "qid", "hls_id", "n_candidates"]),
 ]
 
-LABELS = {"telefon": "Telefonbuch", "other_volume": "Andere Bände", "zeitreise": "Karte damals", "entry_id": "ID", "building_id": "ID", "volume": "Band", "page": "PDF-S.", "citizen_flag": "Bürger *",
+LABELS = {"telefon": "Telefonbuch", "other_volume": "Andere Bände", "zeitreise": "Karte damals", "entry_id": "ID", "building_id": "ID", "volume": "Band", "page": "Seite", "citizen_flag": "Bürger *", "register_flag": "HR *", "municipality": "Gemeinde", "population": "Einwohner",
+          "rubric": "Rubrik", "kind": "Art", "role": "Amt", "title": "Titel",
           "surname": "Name", "alliance_name": "Allianz", "maiden_name": "geb.", "forename": "Vorname",
           "civil_status": "Stand", "relation": "Bezug", "occupation_raw": "Beruf", "origin_raw": "Heimatort",
           "origin_canton": "Kt.", "origin_norm": "Heimatort (norm.)", "street_norm": "Strasse (norm.)", "origin_place": "Ort-Kennung", "street_place": "Strassen-Kennung", "authority": "Normdaten", "tier": "Stufe",
@@ -195,6 +199,9 @@ def load(files: list[str], cols: list[str]) -> list[list[str]]:
                 r["telefon"] = PHONE.get(r.get("entry_id", ""), "")
                 r["other_volume"] = OTHER.get(r.get("entry_id", ""), "")
                 r["zeitreise"] = zeitreise(r) if "zeitreise" in cols else ""
+                # 1913: der Stern heisst «im Handelsregister eingetragen» (Legende S. 137); der Parser legt ihn als
+                # Hinweis in residual ab, nicht als Bürger-Stern (Issue #10)
+                r["register_flag"] = "1" if "handelsregister" in r.get("residual", "") else ""
                 row = [r.get(c, "") for c in cols]
                 if cols[0] == "entry_id" and r.get("address_seq") and r["address_seq"] not in ("", "1"):
                     row[0] = f"{row[0]}#{r['address_seq']}"
@@ -309,7 +316,7 @@ __FSPANEL__
   <button class="btn" id="clear">Flags löschen</button>
   <span class="sub">Danach: <code>python scripts/91_merge_flags.py &lt;datei.csv&gt;</code> und committen.</span>
 </div>
-<p class="legend"><b>Bürger *</b> = Stern im Einwohnerverzeichnis (Bürgerrecht Aarau) · <b>Marke</b> im Gebäudeverzeichnis: * Eigentümer wohnt im Haus, † Nebengebäude · <b>Konfidenz</b>: high = Zeile ging vollständig auf, medium = Hinweis in Rest/Notiz, review = nicht zuordenbar · <b>Telefonbuch</b>: Eintrag mit ☏ → passender Eintrag im PTT-Telefonbuch (Link auf die Person bei Vernetzte Schweiz und aufs Seitenbild) · <b>Andere Bände</b>: dieselbe Person in den anderen Bänden (automatisch; fett = sicher) · <b>Karte damals</b>: historische Karte des Jahres bei swisstopo an der Strasse · <b>✓</b> = Flag schon im Repo · <b>Telefon</b>: Quelle AB = Abonnentenliste im Adressbuch, A = PTT-Telefonbuch 1889–1910 (OCR), G = PTT-Telefonbuch (Gemini, ca. 1898), B = PTT 1921–1935 (neue Hausnummern); Treffer «adresse» = Name + Strasse + Gebäudenummer, «strasse» = Name + Strasse, «name» = Name + Vorname, «nachname» = nur Familienname.</p>
+<p class="legend"><b>Seite</b> = Seite der PDF-Datei; 1901 und 1913 (DNB, ohne PDF) die Bildnummer der DNB-Datei · <b>Bürger *</b> = Stern im Einwohnerverzeichnis (Bürgerrecht Aarau; 1913 nicht vergeben) · <b>HR *</b> = 1913 heisst der Stern «im Handelsregister eingetragen» · <b>Marke</b> im Gebäudeverzeichnis: * Eigentümer wohnt im Haus, † Nebengebäude · <b>Konfidenz</b>: high = Zeile ging vollständig auf, medium = Hinweis in Rest/Notiz, review = nicht zuordenbar · <b>Telefonbuch</b>: Eintrag mit ☏ → passender Eintrag im PTT-Telefonbuch (Link auf die Person bei Vernetzte Schweiz und aufs Seitenbild) · <b>Andere Bände</b>: dieselbe Person in den anderen Bänden (automatisch; fett = sicher) · <b>Karte damals</b>: historische Karte des Jahres bei swisstopo an der Strasse · <b>✓</b> = Flag schon im Repo · <b>Telefon</b>: Quelle AB = Abonnentenliste im Adressbuch, A = PTT-Telefonbuch 1889–1910 (OCR), G = PTT-Telefonbuch (Gemini, ca. 1898), B = PTT 1921–1935 (neue Hausnummern); Treffer «adresse» = Name + Strasse + Gebäudenummer, «strasse» = Name + Strasse, «name» = Name + Vorname, «nachname» = nur Familienname.</p>
 <div class="wrap"><table id="t"><thead></thead><tbody></tbody></table><button class="more" id="more" hidden>weitere Zeilen zeigen</button></div>
 <div id="toast" hidden></div>
 <script>
@@ -390,7 +397,7 @@ function cell(k, col, v, r) {
   if (col === 'hls_id' && v) return `<td><a href="https://hls-dhs-dss.ch/de/articles/${esc(v)}/" target="_blank" rel="noopener">${esc(v)}</a></td>`;
   if (col === 'tier') return `<td><span class="pill ${v === 'wahrscheinlich' ? 'high' : 'medium'}">${esc(v)}</span></td>`;
   if (col === 'parse_confidence') return `<td><span class="pill ${esc(v)}">${esc(v)}</span></td>`;
-  if (col === 'citizen_flag' || col === 'phone_flag' || col === 'owner_same_as_prev') return `<td class="num">${v === '1' ? '<span class="star">' + (col === 'citizen_flag' ? '*' : col === 'phone_flag' ? '☏' : '„') + '</span>' : ''}</td>`;
+  if (col === 'citizen_flag' || col === 'register_flag' || col === 'phone_flag' || col === 'owner_same_as_prev') return `<td class="num">${v === '1' ? '<span class="star">' + (col === 'citizen_flag' || col === 'register_flag' ? '*' : col === 'phone_flag' ? '☏' : '„') + '</span>' : ''}</td>`;
   if (col === 'marker') return `<td class="num star">${esc(v)}</td>`;
   if (col === 'entry_id' || col === 'building_id') return `<td class="id">${esc(v)}</td>`;
   if (['page','building_no','building_nos','volume'].includes(col)) return `<td class="num">${esc(v)}</td>`;

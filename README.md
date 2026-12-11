@@ -28,7 +28,11 @@ gelesen mit qwen3.8-27b (Lauf `aarau-antiqua-qwen38-1901-1913`, 438 Seiten, kein
 `04_entries_dnb.csv`, `04_berufe_dnb.csv`, `05_buildings_dnb.csv`, `05_residents_dnb.csv`. Seite = Bildnummer der
 DNB-Datei. Ab 1913 steht der Heimatort ohne «von» vor einem Punkt («…, Bottenwil. Asylstraße 1147.»), und «*» heisst
 «im Handelsregister eingetragen» (Hinweis `handelsregister`, kein Bürger-Stern). Die Gemeinden des Bezirks im Band 1913
-(S. 277–297) sind nicht eingebunden. Stichprobe 20 Einwohner-Einträge am Seitenbild
+(Bild 277–295; 296/297 leere «Notizen») sind seit 11.12.2026 mit Gemini gelesen (Lauf `aarau-bezirk-gemini-1913`, 0,15 $)
+und in `04_bezirk_1913.csv` zerlegt (`scripts/04_bezirk.py`, Reiter «Bezirk 1913» der Kontrollseite): elf Gemeinden mit
+Einwohnerzahl, 192 Ämter, 699 Gewerbe-Einträge; Seiten 280 und 291 am Bild Zeile für Zeile richtig. Es ist kein
+Einwohnerverzeichnis, darum nicht in Suche, Karte und Vernetzte Schweiz. Unterentfelden fehlt, und Suhr bricht bei
+«Wagner» ab: im DNB-Scan fehlt vermutlich eine Seite. Stichprobe 20 Einwohner-Einträge am Seitenbild
 (`data/review/stichprobe_dnb_1901_1913.csv`): 13 von 19 voll korrekt, ein Randfragment der Gegenseite (inzwischen
 verworfen); Fehler: 4 Parser (Institutionen mit Bindestrich wie in allen Bänden, Firmen-Folgezeile, Berufswort als
 Heimatort), 2 Lesung («Wehrlí», «Überlingen» statt «Ueberlingen»). Die Institutionen sind seither in allen Bänden

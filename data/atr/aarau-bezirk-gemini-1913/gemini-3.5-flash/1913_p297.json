@@ -1,0 +1,21 @@
+{
+ "schema": "atr-batch/1",
+ "model": "gemini-3.5-flash",
+ "model_version": "gemini-3.6-flash",
+ "source": {
+  "key": "1913_p297",
+  "name": "1913_p297.jpeg"
+ },
+ "text": "Notizen.",
+ "truncated": false,
+ "finish": "FinishReason.STOP",
+ "timing_ms": 2253,
+ "usage": {
+  "input": 1558,
+  "output": 3,
+  "thoughts": 0
+ },
+ "cost_usd": 0.00236,
+ "settings": "prompt-02e-bezirk-v1+think-low|max16000",
+ "recognised_at": "2026-12-11T17:21:05+0100"
+}
