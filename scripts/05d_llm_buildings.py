@@ -41,12 +41,15 @@ Regeln:
 from __future__ import annotations
 
 import argparse
+import importlib
+import sys
 import csv
 import json
 import re
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
 CSV_DIR = Path("data/csv")
 ATR = Path("data/atr")
 B_FIELDS = ["building_id", "volume", "page", "line", "building_no", "building_nos", "marker",
@@ -64,7 +67,11 @@ HN_FIELDS = ["row_id", "volume", "page", "line", "new_no", "surname", "alliance_
 DITTO = re.compile(r"^(derselbe|dieselbe|dieselben|dasselbe|gleicher|dto\.?|„|\")$", re.I)
 LEAD_NO = re.compile(r"^\s*(?:[*†]?\s*\d+[a-z]?\s*[.,]?\s*(?:[*†]\s*)?(?:(?:u\.|und|&|—|-)\s*)?)+")
 TRAIL_NO = re.compile(r"\d+[a-z]?\.?\s*$")
-FIRM = re.compile(r"\b(Gebr\.|Gebrüder|Comp\.|Cie\.|& Co|Gesellschaft|Fabrik|Bank|Gemeinde|Stadt Aarau|Staat|Centralbahn|Verein)\b")
+# Körperschaften wie in 04_parse.py (body_kind, Issue #11); «Gemeinde», «Stadt Aarau», «Staat» als Eigentümer
+# sind Institutionen, keine Firmen. FIRM bleibt der Rückfall für Firmen, die body_kind nicht kennt («Gebr.», «& Co»).
+_parse = importlib.import_module("04_parse")
+OWNER_INST = re.compile(r"\b(Gemeinde|Stadt Aarau|Staat|Einwohnergemeinde|Ortsbürgergemeinde)\b")
+FIRM = re.compile(r"\b(Gebr\.|Gebrüder|Comp\.|Cie\.|& Co|Gesellschaft|Fabrik|Bank|Gemeinde|Stadt Aarau|Staat|Centralbahn|Verein)(?!\w)")  # nicht \b: «Gebr. »
 NUM = re.compile(r"\d+")
 
 
@@ -218,6 +225,23 @@ def person_fields(seg: str, r: dict) -> dict:
             "occupation": ", ".join(occ), "origin": origin, "heading": r.get("heading", "")}
 
 
+def entry_kind(r: dict) -> str:
+    """«institution», «firma» oder «person» für eine Bewohnerzeile der frühen Bände."""
+    t = text_of(r)
+    head = (r.get("surname") or "").strip() or re.split(r"[.,]", t)[0].strip()
+    kind = _parse.body_kind(head)
+    if kind == "institution" and re.match(r"B[üu]reaux? von ", t):
+        return "firma"  # «Büreau von Largin, Fröhlich u. Schmuziger.»: Geschäft von Personen
+    if kind:
+        return kind
+    if OWNER_INST.search(t) and not (r.get("forename") or "").strip():
+        return "institution"
+    fore = (r.get("forename") or "").strip()
+    if fore and not fore.startswith("Gebr"):
+        return "person"  # «Hemmeler-Hasler, Aug., Firma Hemmeler u. Cie., …»: Person mit ihrer Firma
+    return "firma" if FIRM.search(t) else "person"
+
+
 def resident(r: dict, vol: str, page: int, idx: int, b: dict, section: str, street: str = "", sub: str = "") -> dict:
     rec = {k: "" for k in R_FIELDS}
     occ = (r.get("occupation") or "").strip()
@@ -236,7 +260,7 @@ def resident(r: dict, vol: str, page: int, idx: int, b: dict, section: str, stre
         "building_id": b["building_id"], "building_no": b["building_no"],
         "entry_id": f"{vol}-{section}-{page:03d}-E{idx:03d}{sub}", "volume": vol, "page": str(page), "section": section,
         "line_from": str(idx), "line_to": str(idx),
-        "entry_type": "firma" if FIRM.search(text_of(r)) else "person",
+        "entry_type": entry_kind(r),
         "surname": (r.get("surname") or "").strip(), "alliance_name": (r.get("alliance_name") or "").strip(),
         "forename": (r.get("forename") or "").strip(), "title": (r.get("title") or "").strip(),
         "civil_status": (r.get("civil_status") or "").strip(), "occupation_raw": occ,
@@ -248,7 +272,9 @@ def resident(r: dict, vol: str, page: int, idx: int, b: dict, section: str, stre
         rec["relation"] = rel.group(1)
     if not rec["surname"]:  # Einrichtung als Eigentümer: «Die Stadt Aarau. Pfarrhaus.»
         rec["surname"] = re.split(r"[.,]", body({"text": t}))[0].strip()
-        rec["entry_type"] = "firma"
+        rec["entry_type"] = entry_kind({"surname": rec["surname"], "text": t}) if rec["entry_type"] == "person" else rec["entry_type"]
+        if rec["entry_type"] == "person":
+            rec["entry_type"] = "firma"
     m = re.search(r"geb\.\s*([^,]+)", rec["civil_status"] + ", " + rec["text"])
     if m:
         rec["maiden_name"] = m.group(1).strip(" .")

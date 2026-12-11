@@ -1,6 +1,7 @@
 """81_baende.py — dieselbe Person bzw. Firma in den beiden Bänden finden.
 
-    python scripts/81_baende.py
+    python scripts/81_baende.py              # → web/baende.csv
+    python scripts/81_baende.py --out x.csv  # anderer Zielort
 
 Vergleicht jeden Eintrag (Einwohner und Berufsregister) mit den Einwohner-Einträgen des anderen Bandes
 derselben Gemeinde und schreibt den besten Treffer nach web/baende.csv.
@@ -19,6 +20,7 @@ Die Daten in data/csv bleiben unverändert.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import importlib
 import re
@@ -98,7 +100,10 @@ def tier(s: int) -> str:
     return "sicher" if s >= 6 else "wahrscheinlich" if s >= 4 else "möglich" if s >= 3 else ""
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Dieselbe Person bzw. Firma in den anderen Bänden finden.")
+    ap.add_argument("--out", type=Path, default=OUT, help=f"Zieldatei (Standard {OUT})")
+    out_path = ap.parse_args(argv).out
     rows = load()
     vols = sorted({r["volume"] for r in rows})
     index = defaultdict(list)  # (Band, Gemeinde, Name) → Einwohner-Einträge
@@ -133,13 +138,13 @@ def main() -> None:
             stats[tier(s)] += 1
             out.append({"entry_id": a["entry_id"], "other_volume": v, "other_id": b["entry_id"], "tier": tier(s),
                         "score": s, "evidence": ";".join(ev), "other_text": b["text"][:160]})
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with OUT.open("w", newline="", encoding="utf-8") as fh:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(out[0]))
         w.writeheader()
         w.writerows(out)
     print(f"{len(rows)} Einträge → {len(out)} Treffer im anderen Band: " +
-          ", ".join(f"{k} {v}" for k, v in stats.most_common()) + f" → {OUT}")
+          ", ".join(f"{k} {v}" for k, v in stats.most_common()) + f" → {out_path}")
 
 
 if __name__ == "__main__":
