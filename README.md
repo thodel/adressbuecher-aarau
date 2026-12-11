@@ -120,4 +120,9 @@ Visualisierungen:
     (Verknüpfung von Vernetzte Schweiz, sonst einzige Person mit Name und Vorname), mit Link auf die Person und das
     Seitenbild; Commit in `telefon_source.txt`. Spalte «Telefonbuch» im Reiter Einwohner.
   - `baende.csv` (`scripts/81_baende.py`): dieselbe Person in den anderen Bänden (Spalte «Andere Bände»).
+- Wohnortstabilität 1884–1899 (`scripts/61_wohnorte.py`, Issue #1): je Einwohner, ob er im nächsten Band im selben
+  Haus steht, umgezogen ist oder fehlt → `data/csv/61_wohnorte.csv`, `61_wohnorte_stats.csv`. Im selben Haus (nur Paare,
+  die auch ohne Strasse und Nummer «wahrscheinlich» verknüpft sind): 1884 → 1888 64 %, 1888 → 1892 66 %,
+  1892 → 1896 69 %, 1896 → 1899 73 %. Gefunden wird im nächsten Band nur gut die Hälfte; «nicht gefunden» ist kein
+  Wegzug. Den Bürger-Stern gibt es nur 1884 verlässlich (Bürger 74 %, Nichtbürger 58 %). Ab 1900 neue Hausnummern.
 - Spalte «Karte damals»: historische Karte des Jahres bei swisstopo (Zeitreise) an der Strasse (data/geo/streets.geojson).
