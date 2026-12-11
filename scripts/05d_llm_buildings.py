@@ -472,6 +472,29 @@ def update_pages(sections: dict) -> None:
     print(f"{p}: {n} Abschnitte ergänzt")
 
 
+DASELBST = re.compile(r"^(daselbst|das\.?|dto\.?|dito)$", re.I)
+
+
+def resolve_daselbst(res: list[dict]) -> int:
+    """«Faller, Eustachius, von daselbst»: Heimatort wie in der Zeile davor (Issue #7). Die Vorzeile nennt fast
+    immer dieselbe Familie («Faller … von Reitenbuch»); am 11.12.2026 an Ryniker/Habsburg, Welti/Zurzach,
+    Gantner/Grabs geprüft. Ketten («daselbst» nach «daselbst») folgen der letzten echten Angabe."""
+    n, last, last_vol = 0, "", ""
+    for r in res:
+        if r["volume"] != last_vol:
+            last, last_vol = "", r["volume"]
+        o = r["origin_raw"].strip()
+        if o and DASELBST.match(o):
+            if last:
+                r["origin_raw"] = last
+                r["residual"] = "; ".join(x for x in (r["residual"], f"Heimatort «{o}» aus der Vorzeile") if x)
+                n += 1
+            continue
+        if o:
+            last = o
+    return n
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run", default="gemini-frueh-v1")
@@ -484,6 +507,7 @@ def main() -> None:
     bld, res, reg, sections, nach = buildings(pages)
     merged = merge_brackets(bld, res)
     print(f"Klammern zusammengeführt: {merged}")
+    print(f"«daselbst» aus der Vorzeile: {resolve_daselbst(res)}")
     write(CSV_DIR / "05_buildings_frueh.csv", B_FIELDS, bld)
     write(CSV_DIR / "05_residents_frueh.csv", R_FIELDS, res)
     write(CSV_DIR / "05_register_frueh.csv", REG_FIELDS, reg)

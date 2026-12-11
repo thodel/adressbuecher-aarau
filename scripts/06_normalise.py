@@ -96,13 +96,26 @@ ORIGIN_VARIANTS = {
     "Reningen": "Rekingen",
     "Rellingen": "Rekingen",
     "Zuggen": "Zuzgen",       # 1896, Lesefehler z→g
+    # Alte Schreibungen und Lesefehler, häufigste ohne Koordinate (Issue #7, 11.12.2026)
+    "Erlisbach": "Erlinsbach",
+    "Baselaugst": "Augst",          # Basel-Augst, heute Augst BL
+    "Unterbözberg": "Bözberg", "Unter-Bözberg": "Bözberg", "Unterbötzberg": "Bözberg",   # 2013 zu Bözberg
+    "Dintiken": "Dintikon",
+    "Hendschikon": "Hendschiken",
+    "Leibstatt": "Leibstadt",
+    "Dürenäsch": "Dürrenäsch",
+    "Schöffland": "Schöftland",
+    "Birrenlauf": "Schinznach-Bad",  # bis 1938 Birrenlauf
+    "Oberslachs": "Oberflachs",      # Lesefehler f→s
+    "Rein": "Rüfenach",              # Rein, Ortsteil von Rüfenach AG
 }
 
 
 def norm_origin(raw: str, canton_raw: str) -> tuple[str, str, str, str]:
     """→ (origin_norm, canton_norm, country, method)"""
     s = raw.strip()
-    s = re.split(r"\.\s+[A-ZÄÖÜ(]", s + " ")[0].strip()      # «Densbüren. Generalagentur …» → «Densbüren»
+    # «Densbüren. Generalagentur …» → «Densbüren»; nicht nach «St.»/«Ste.» («St. Gallen»)
+    s = re.split(r"(?<!\bSt)(?<!\bSte)\.\s+[A-ZÄÖÜ(]", s + " ")[0].strip()
     s = re.sub(r"\s*[.,;:]+$", "", s).strip()
     s = re.sub(r"\s+", " ", s)
     method = "rule"
