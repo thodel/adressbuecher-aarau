@@ -32,7 +32,9 @@ DNB-Datei. Ab 1913 steht der Heimatort ohne «von» vor einem Punkt («…, Bott
 und in `04_bezirk_1913.csv` zerlegt (`scripts/04_bezirk.py`, Reiter «Bezirk 1913» der Kontrollseite): elf Gemeinden mit
 Einwohnerzahl, 192 Ämter, 699 Gewerbe-Einträge; Seiten 280 und 291 am Bild Zeile für Zeile richtig. Es ist kein
 Einwohnerverzeichnis, darum nicht in Suche, Karte und Vernetzte Schweiz. Unterentfelden fehlt, und Suhr bricht bei
-«Wagner» ab: im DNB-Scan fehlt vermutlich eine Seite. Stichprobe 20 Einwohner-Einträge am Seitenbild
+«Wagner» ab (ohne Wirtschaften): das Inhaltsverzeichnis nennt Unterentfelden ab S. 260, im DNB-Exemplar folgt auf
+S. 259 (Bild 295) direkt «Notizen» (Bild 296). Es fehlt also mindestens ein Blatt im Exemplar selbst, nicht im Scan
+(303 Bilder mit Umschlag); nachholen geht nur mit einem anderen Exemplar (Issue #8). Stichprobe 20 Einwohner-Einträge am Seitenbild
 (`data/review/stichprobe_dnb_1901_1913.csv`): 13 von 19 voll korrekt, ein Randfragment der Gegenseite (inzwischen
 verworfen); Fehler: 4 Parser (Institutionen mit Bindestrich wie in allen Bänden, Firmen-Folgezeile, Berufswort als
 Heimatort), 2 Lesung («Wehrlí», «Überlingen» statt «Ueberlingen»). Die Institutionen sind seither in allen Bänden
