@@ -9,7 +9,8 @@ und Vereine. Gelesen mit Gemini (`02e_gemini_text.py --prompt bezirk`), das die 
 Handelsregister eingetragen» (Legende S. 277), nicht Bürger.
 
 Eine Zeile je Person, Firma oder Amt (`kind`):
-- `amt`: eine Person in einem Amt (`role`); mehrere Namen eines Amts sind durch «;» getrennt.
+- `amt`: eine Person in einem Amt (`role`); mehrere Namen eines Amts sind durch «;» getrennt, der zweite und
+  jeder weitere bekommt an die Kennung «-2», «-3» … angehängt.
 - `gewerbe`: ein Eintrag unter einer Gewerbe-Rubrik; «—» wiederholt den Familiennamen der Zeile darüber,
   «— -Roth» bzw. «-Roth» setzt dazu den Allianznamen.
 - `text`: Fliesstext (Einwohnerzahl und Post der Gemeinde, Vereine, Genossenschaften, Bibliotheken), unzerlegt.
@@ -151,9 +152,11 @@ def parse(pages: list[tuple[int, str]]) -> list[dict]:
             m = re.match(r"^([A-ZÄÖÜ][\w .\-/]*?):\s*(.+)$", s)
             if m and (rubric.startswith("Behörden") or not rubric):
                 role, names = m.group(1).strip(), m.group(2)
-                for n in split_names(names):
+                for k, n in enumerate(split_names(names), 1):
                     rec = parse_name(n, "")
-                    rows.append({**common, **rec, "kind": "amt", "role": role, "entry_type": "person"})
+                    # mehrere Namen einer Zeile: der erste behält die Zeilenkennung, die weiteren -2, -3 …
+                    eid = base["entry_id"] + (f"-{k}" if k > 1 else "")
+                    rows.append({**common, **rec, "entry_id": eid, "kind": "amt", "role": role, "entry_type": "person"})
                 continue
             rec = parse_name(s, prev_surname)
             head = re.split(r",", s.lstrip("—–- "), maxsplit=1)[0]

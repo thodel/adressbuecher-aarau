@@ -64,5 +64,20 @@ class Bezirk(unittest.TestCase):
         self.assertEqual([r["kind"] for r in self.rows if r["rubric"] == "Vereine"], ["text"])
 
 
+    def test_names_of_one_office_line_get_own_ids(self):
+        ids = [r["entry_id"] for r in self.rows if r.get("role") == "Gemeinderäte"]
+        self.assertEqual(ids, [ids[0], ids[0] + "-2", ids[0] + "-3"])
+        self.assertEqual(len({r["entry_id"] for r in self.rows}), len(self.rows))
+
+    def test_schema_for_vernetzte_schweiz(self):
+        spec = importlib.util.spec_from_file_location("gem", ROOT / "scripts" / "05_bezirk_gemeinden.py")
+        g = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(g)
+        out = g.convert([{**r, **{k: r.get(k, "") for k in b.FIELDS}} for r in self.rows])
+        self.assertNotIn("text", {r["section"] for r in out})
+        rat = next(r for r in out if r["surname"] == "Ott" and r["forename"] == "Rudolf")
+        self.assertEqual((rat["occupation_raw"], rat["municipality"], rat["section"]), ("Gemeinderäte", "Biberstein", "gemeinden"))
+        self.assertEqual(g.MUNICIPALITY_1914["Buchs"], "Buchs (AG)")
+
 if __name__ == "__main__":
     unittest.main()
