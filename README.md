@@ -121,12 +121,14 @@ Visualisierungen:
   - `telefon.csv` (`scripts/80_telefon.py --vs ~/Repos/vernetzte-schweiz`): Einträge mit ☏ → PTT-Telefonbuch
     (Verknüpfung von Vernetzte Schweiz, sonst einzige Person mit Name und Vorname), mit Link auf die Person und das
     Seitenbild; Commit in `telefon_source.txt`. Spalte «Telefonbuch» im Reiter Einwohner.
-  - `baende.csv` (`scripts/81_baende.py`): dieselbe Person in den anderen Bänden (Spalte «Andere Bände»).
+  - `baende.csv` (`scripts/81_baende.py`): dieselbe Person in den anderen Bänden (Spalte «Andere Bände»). Seit 18.12.2026 prüft
+    `scripts/baende_netz.py` jeden Verweis (wie in Zürich, braucht numpy): 48 117 → 44 586 Verweise; widersprechende Allianznamen
+    6,2 % → 3,9 %, 98,6 % der richtigen bleiben (`81_baende.py --blind`). Der Bezirk 1913 ist nicht verknüpft.
 - Wohnortstabilität 1884–1899 (`scripts/61_wohnorte.py`, Issue #1): je Einwohner, ob er im nächsten Band im selben
   Haus steht, umgezogen ist oder fehlt → `data/csv/61_wohnorte.csv`, `61_wohnorte_stats.csv`. Im selben Haus (nur Paare,
   die auch ohne Strasse und Nummer «wahrscheinlich» verknüpft sind): 1884 → 1888 64 %, 1888 → 1892 66 %,
   1892 → 1896 69 %, 1896 → 1899 73 %. Gefunden wird im nächsten Band nur gut die Hälfte; «nicht gefunden» ist kein
-  Wegzug. Den Bürger-Stern gibt es nur 1884 verlässlich (Bürger 74 %, Nichtbürger 58 %). Ab 1900 neue Hausnummern.
-  Seite `wohnorte.html` (`scripts/93_wohnorte_seite.py`): Übersicht und Liste der 1 258 Umzüge mit Links auf die
+  Wegzug. Den Bürger-Stern gibt es nur 1884 verlässlich (Bürger 74 %, Nichtbürger 59 %). Ab 1900 neue Hausnummern.
+  Seite `wohnorte.html` (`scripts/93_wohnorte_seite.py`): Übersicht und Liste der 1 262 Umzüge mit Links auf die
   Kontrollseite. Stichprobe am Seitenbild: vier Umzugspaare auf beiden Seiten richtig, zwei weitere auf der früheren.
 - Spalte «Karte damals»: historische Karte des Jahres bei swisstopo (Zeitreise) an der Strasse (data/geo/streets.geojson).
