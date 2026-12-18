@@ -78,6 +78,12 @@ class Bezirk(unittest.TestCase):
         rat = next(r for r in out if r["surname"] == "Ott" and r["forename"] == "Rudolf")
         self.assertEqual((rat["occupation_raw"], rat["municipality"], rat["section"]), ("Gemeinderäte", "Biberstein", "gemeinden"))
         self.assertEqual(g.MUNICIPALITY_1914["Buchs"], "Buchs (AG)")
+        # Ort vor dem Namen: aus dem Text neu gelesen, zwei Posthalter in einer Zeile
+        row = {**{k: "" for k in b.FIELDS}, "entry_id": "x", "kind": "amt", "role": "Posthalter", "entry_type": "person",
+               "surname": "Rombach: Häuselmann", "text": "Posthalter: Rombach: Häuselmann, Jakob. Küttigen: Bircher, Hans."}
+        two = g.convert([row])
+        self.assertEqual([(r["entry_id"], r["surname"], r["forename"]) for r in two],
+                         [("x", "Häuselmann", "Jakob"), ("x-2", "Bircher", "Hans")])
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,11 +11,15 @@ Schweiz aus den Adressbüchern liest (wie `04_gemeinden.csv` in adressbuecher-la
   und der Zusatz der Zeile («Handlungen; Spezerei und Mercerie»). Der Zusatz kann auch ein Weiler oder ein Hausname sein
   («Ebne», «zum Bären»); das Buch trennt das nicht.
 - Keine Strassen und Hausnummern: das Buch hat keine.
-Fliesstext (Einwohnerzahl, Vereine) und Institutionen fallen weg.
+Fliesstext (Einwohnerzahl, Vereine) und Institutionen fallen weg. Steht vor dem Namen ein Ort oder eine Bezeichnung
+(«Posthalter: Untermuhen: Keppler, Emma», «Oeffentliche Sprechstation: Walter, Franz»), wird der Name aus dem Text neu
+gelesen; zwei Namen in einer solchen Zeile («Rombach: Häuselmann, Jakob. Küttigen: Bircher, Hans.») bekommen zwei Einträge
+(der zweite mit «-2»).
 """
 from __future__ import annotations
 
 import csv
+import re
 from pathlib import Path
 
 SRC = Path("data/csv/04_bezirk_1913.csv")
@@ -33,9 +37,25 @@ def occupation(r: dict) -> str:
     return "; ".join(x for x in (head, r["rest"].strip()) if x)
 
 
+LABEL = re.compile(r"(?:^|(?<=\.)\s+)(?:[A-ZÄÖÜ][\wäöüß .-]*?:\s*)+")
+
+
+def relabel(r: dict) -> list[dict]:
+    """Eine Zeile, deren Familienname einen «Ort:» trägt, aus dem Text neu lesen: je «Ort: Name, Vorname[, Zusatz].» ein Eintrag."""
+    if ":" not in r["surname"]:
+        return [r]
+    out = []
+    for k, chunk in enumerate((c.strip(" .") for c in LABEL.split(r["text"]) if c.strip(" .")), 1):
+        sur, _, more = chunk.partition(",")
+        fore, _, rest = more.strip().partition(",")
+        out.append({**r, "entry_id": r["entry_id"] + (f"-{k}" if k > 1 else ""), "surname": sur.strip(),
+                    "forename": fore.strip(), "rest": rest.strip()})
+    return out
+
+
 def convert(rows: list[dict]) -> list[dict]:
     out = []
-    for r in rows:
+    for r in (x for row in rows for x in relabel(row)):
         if r["kind"] == "text" or r["entry_type"] not in ("person", "firma") or not r["surname"]:
             continue
         out.append({

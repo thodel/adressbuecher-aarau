@@ -31,7 +31,7 @@ DNB-Datei. Ab 1913 steht der Heimatort ohne «von» vor einem Punkt («…, Bott
 (Bild 277–295; 296/297 leere «Notizen») sind seit 11.12.2026 mit Gemini gelesen (Lauf `aarau-bezirk-gemini-1913`, 0,15 $)
 und in `04_bezirk_1913.csv` zerlegt (`scripts/04_bezirk.py`, Reiter «Bezirk 1913» der Kontrollseite): elf Gemeinden mit
 Einwohnerzahl, 192 Ämter, 699 Gewerbe-Einträge; Seiten 280 und 291 am Bild Zeile für Zeile richtig. Es ist kein
-Einwohnerverzeichnis, darum nicht in Suche und Karte. Für Vernetzte Schweiz schreibt `scripts/05_bezirk_gemeinden.py` die 884 Personen und Firmen in
+Einwohnerverzeichnis, darum nicht in Suche und Karte. Für Vernetzte Schweiz schreibt `scripts/05_bezirk_gemeinden.py` die 885 Personen und Firmen in
 `04_gemeinden_1913.csv` (Schema der Einträge, Abschnitt `gemeinden` wie in Lausanne; Gemeinde 1914, z. B. «Buchs (AG)», Amt oder Rubrik
 als Beruf). Mehrere Namen einer Amtszeile tragen seit 18.12.2026 eigene Kennungen («…-L011-2»). Unterentfelden fehlt, und Suhr bricht bei
 «Wagner» ab (ohne Wirtschaften): das Inhaltsverzeichnis nennt Unterentfelden ab S. 260, im DNB-Exemplar folgt auf
